@@ -1,19 +1,24 @@
 <!--
   Sync Impact Report
   ==================
-  Version change: N/A (new) → 1.0.0
-  Modified principles: N/A (new constitution)
+  Version change: 1.0.0 → 2.0.0
+  Modified principles:
+    - I. Google Coding Standards Compliance → 原则1：代码质量优先
+    - II. Code Quality & Review → 原则2：安全内建
+    - III. Testing & Verification → 原则3：性能可衡量
+    - (new) → 原则4：文档即代码
   Added sections:
-    - Core Principle I: Google Coding Standards Compliance
-    - Core Principle II: Code Quality & Review
-    - Core Principle III: Testing & Verification
+    - 原则4：文档即代码
+    - 后端技术约束
+    - 前端技术约束
+    - 数据库技术约束
+    - 部署技术约束
+  Removed sections:
     - Coding Standards — Detailed Reference (Python, TypeScript/JavaScript, HTML, CSS/SCSS)
     - Development Workflow
-    - Governance
-  Removed sections: N/A
   Templates requiring updates:
     - .specify/templates/spec-template.md ✅ (no changes needed)
-    - .specify/templates/plan-template.md ✅ (no changes needed)
+    - .specify/templates/plan-template.md ✅ (Constitution Check is dynamic)
     - .specify/templates/tasks-template.md ✅ (no changes needed)
     - .specify/templates/checklist-template.md ✅ (no changes needed)
   Follow-up TODOs: None
@@ -23,310 +28,122 @@
 
 ## Core Principles
 
-### I. Google Coding Standards Compliance (NON-NEGOTIABLE)
+### 原则1：代码质量优先
 
-All code MUST adhere to Google Style Guide conventions for the respective
-language. This covers naming conventions, code structure, comment
-requirements, and prohibited practices as detailed in the Coding Standards
-section below. Exceptions MUST be documented and approved in code review.
+- 所有代码必须通过 Linter 检查
+- 核心业务逻辑单元测试覆盖率 ≥ 80%
+- 复杂函数（超过 20 行）必须有单元测试
 
-### II. Code Quality & Review
+### 原则2：安全内建
 
-- Every PR MUST be reviewed by at least one other team member before merging.
-- Linters and formatters MUST pass before commit (no `--no-verify`).
-- Code complexity MUST be justified; prefer flat over nested, clear over clever.
-- Dead code, commented-out code, and debug artifacts MUST NOT be committed.
+- 禁止硬编码密钥、密码、Token（使用环境变量）
+- 所有 API 必须进行身份认证
+- 敏感数据（密码、手机号等）必须加密存储
+- 所有用户输入必须验证和清理
 
-### III. Testing & Verification
+### 原则3：性能可衡量
 
-- Tests MUST be written for all new features and bug fixes.
-- Tests MUST pass before merging.
-- Edge cases and error paths MUST be covered alongside happy paths.
+- API P95 响应时间 ≤ 200ms（核心接口）
+- P99 响应时间 ≤ 500ms（所有接口）
+- 系统必须支持水平扩展（无状态设计）
+- 数据库查询必须有索引，禁止 N+1 查询
 
----
+### 原则4：文档即代码
 
-## Coding Standards — Detailed Reference
-
-All rules below are derived from the
-[Google Style Guide](https://zh-google-styleguide.readthedocs.io/en/latest/index.html).
-
-### Python (Google Python Style Guide)
-
-#### Naming Conventions
-
-| Category           | Convention                          | Example                  |
-|--------------------|-------------------------------------|--------------------------|
-| Module / Package   | `short_lower_snake_case`            | `resume_parser.py`       |
-| Class              | `PascalCase`                        | `ResumeParser`           |
-| Function / Method  | `lower_snake_case`                  | `parse_resume()`         |
-| Variable           | `lower_snake_case`                  | `file_path`              |
-| Constant           | `UPPER_SNAKE_CASE`                  | `MAX_FILE_SIZE`          |
-| Private member     | `_leading_underscore`               | `_internal_cache`        |
-| Strongly private   | `__double_leading_underscore`       | `__internal_cache`       |
-| Exception          | `PascalCase` (suffix `Error`)       | `ParseError`             |
-| Type variable      | `ShortPascalCase`                   | `T`, `StrOrBytes`        |
-
-#### Code Structure
-
-- **Imports order**: standard library → third-party → local, each group
-  separated by a blank line.
-- **Line length**: maximum 80 characters (text), 99 characters (docstrings).
-- **Indentation**: 4 spaces per level (MUST NOT use tabs).
-- **Shebang**: `#!/usr/bin/env python3` ONLY for executable files.
-- **Blank lines**: 2 between top-level definitions; 1 between methods.
-- **`__init__.py`**: MUST be empty or only expose public API via `__all__`.
-
-#### Comment Requirements
-
-- **Docstrings**: ALL public modules, classes, methods, and functions MUST
-  have docstrings in Google-style format:
-  ```python
-  def parse_resume(file_path: str) -> dict:
-      """Parse a resume file and extract structured data.
-
-      Args:
-          file_path: Absolute path to the resume file.
-
-      Returns:
-          A dict with keys: name, skills, experience.
-
-      Raises:
-          FileNotFoundError: If file_path does not exist.
-          ParseError: If the file cannot be parsed.
-      """
-  ```
-- **Inline comments**: Explain WHY, not WHAT. Use sparingly for non-obvious
-  logic. MUST be separated by at least 2 spaces from code, starting with `# `.
-- **TODO comments**: Format as `# TODO(#issue): message`.
-
-#### Prohibited Practices
-
-- Wildcard imports (`from module import *`).
-- Mutable default arguments (`def foo(x=[])`).
-- `import` inside functions (except for lazy loading with explicit
-  justification).
-- Comparison to `True`/`False`/`None` via `==` (use `is` / `is not`).
-- `except:` without specifying exception type.
-- Using `type()` for type checking (use `isinstance()`).
-- `print()` in production code (use `logging`).
+- 所有公共 API、复杂函数必须有文档注释
+- 使用 OpenAPI（Swagger）规范定义 API
+- 重要架构决策记录在 `docs/adr/`
 
 ---
 
-### TypeScript / JavaScript (Google JS/TS Style Guide)
+## 技术约束
 
-#### Naming Conventions
+### 后端
 
-| Category            | Convention                          | Example                    |
-|---------------------|-------------------------------------|----------------------------|
-| Class / Interface   | `PascalCase`                        | `ResumeParser`             |
-| Interface prefix    | **No `I` prefix**                   | `ResumeData` (not `IResumeData`) |
-| Type alias          | `PascalCase`                        | `ParsedResume`             |
-| Enum                | `PascalCase` (members also `PascalCase`) | `FileFormat.Pdf`      |
-| Function / Method   | `camelCase`                         | `parseResume()`            |
-| Variable            | `camelCase`                         | `filePath`                 |
-| Constant (module-level) | `UPPER_SNAKE_CASE` or `camelCase` | `MAX_FILE_SIZE`          |
-| Private member      | `#` prefix (native private fields)  | `#internalCache`           |
-| File name           | `kebab-case` or `camelCase`         | `resume-parser.ts`         |
-| Generic type param  | `SinglePascalCase`                  | `T`, `Response<T>`         |
-| Enum value          | `PascalCase`                        | `Pdf`, `Docx`              |
+- **运行时**：Python 3.11+
+- **框架**：FastAPI
+- **包管理器**：pip
+- **依赖文件**：`requirements.txt`（生产）、`requirements-dev.txt`（开发）
+- **ASGI 服务器**：Uvicorn（开发）/ Gunicorn + Uvicorn（生产）
+- **ORM**：SQLAlchemy 2.0+
 
-#### Code Structure
+### 前端
 
-- **Indentation**: 2 spaces (MUST NOT use tabs).
-- **Line length**: maximum 80 characters (TypeScript), 100 (JavaScript).
-- **Quotes**: single quotes `'` preferred; double quotes for strings with
-  single quotes inside.
-- **Semicolons**: REQUIRED at end of every statement.
-- **`var`**: MUST NOT be used. Use `const` by default, `let` only when
-  reassignment is necessary.
-- **Imports**: Organize as: standard library → third-party → local. No
-  side-effect imports unless explicitly justified.
-- **Exports**: Use named exports (`export function`) over default exports for
-  better tooling support.
-- **Declarations**: One variable per declaration (`const a = 1; const b = 2;`
-  NOT `const a = 1, b = 2;`).
+- **框架**：React 18 + TypeScript
+- **构建工具**：Vite
+- **状态管理**：Zustand / Redux Toolkit
 
-#### Comment Requirements
+### 数据库：MySQL 8.0+
 
-- **JSDoc**: Public APIs, exported functions, and complex logic MUST have
-  JSDoc:
-  ```typescript
-  /**
-   * Parses a resume buffer and extracts structured profile data.
-   *
-   * @param buffer - Raw file buffer from upload.
-   * @param format - File format enum.
-   * @returns Parsed profile object.
-   * @throws {ParseError} When format is unsupported.
-   */
-  export function parseResume(buffer: Buffer, format: FileFormat): Profile {
-  ```
-- **Inline comments**: Explain WHY, not WHAT. Use `//` syntax.
-- **TODO comments**: Format as `// TODO(#issue): message`.
-- **TypeScript-specific**: Type annotations ARE documentation; prefer precise
-  types over verbose comments.
+- **存储引擎**：InnoDB
+- **字符集**：`utf8mb4`
+- **命名**：表名、字段名用 `snake_case`，主键统一用 `id`
+- **禁止**：存储过程、触发器、外键约束、SELECT *
+- **索引**：查询必须走索引，唯一字段建唯一索引
 
-#### Prohibited Practices
+### 部署
 
-- `var` keyword.
-- `any` type in TypeScript (use `unknown` if type truly unknown).
-- `null` in TypeScript (prefer `undefined` or optional chaining `?.`).
-- `==` / `!=` (use `===` / `!==`).
-- `eval()` or `new Function()`.
-- Modifying built-in prototypes (`Array.prototype.foo = ...`).
-- Implicit type coercion (use `String()`, `Number()`, `Boolean()`).
-- `console.log()` in production code (use structured logging).
-- `with()` statement.
-- `delete` on array elements (use `splice()` or `filter()`).
+- **容器化**：Docker + Docker Compose（开发）/ K8s（生产）
+- **CI/CD**：GitHub Actions / GitLab CI
 
 ---
 
-### HTML (Google HTML Style Guide)
+## 编码风格规范
 
-#### Naming Conventions
+遵循 [Google 开源项目风格指南](https://zh-google-styleguide.readthedocs.io/)。
 
-| Category              | Convention                          | Example                       |
-|-----------------------|-------------------------------------|-------------------------------|
-| HTML attributes       | `kebab-case`                        | `data-resume-id`              |
-| `class` names         | `kebab-case`                        | `resume-card`                 |
-| `id` attributes       | `kebab-case`                        | `resume-editor`               |
-| Custom elements       | `kebab-case` (MUST have hyphen)     | `<resume-uploader>`           |
-| Data attributes       | `data-kebab-case`                   | `data-file-type`              |
+### 通用规则
 
-#### Code Structure
+| 类型 | 规范（Python / 前端） | 示例 |
+| :--- | :--- | :--- |
+| 文件名 | snake_case / kebab-case | `user_service.py` / `user-service.tsx` |
+| 类名 | UpperCamelCase | `UserService` |
+| 函数 | snake_case / lowerCamelCase | `get_user()` / `getUser()` |
+| 常量 | UPPER_SNAKE_CASE | `MAX_RETRY_COUNT` |
+| 私有成员 | `_` 前缀 / `#` 前缀 | `_internal` / `#private` |
 
-- **Indentation**: 2 spaces per level.
-- **Doctype**: `<!DOCTYPE html>` MUST be first line.
-- **Encoding**: `<meta charset="utf-8">` REQUIRED.
-- **Quotes**: Double quotes for all attribute values.
-- **Self-closing tags**: DO NOT include trailing slash (`<br>` NOT `<br />`).
-- **Optional tags**: Omit when possible per HTML5 spec (`<head>`, `<body>`,
-  `<li>`, `<p>` closure).
-- **Semantic HTML**: Use semantic elements (`<header>`, `<nav>`, `<main>`,
-  `<section>`, `<article>`, `<aside>`, `<footer>`) over `<div>` where
-  appropriate.
-- **Forms**: Every `<input>` MUST have an associated `<label>`.
+### 代码结构
 
-#### Comment Requirements
+- 单文件 ≤ 500 行，单函数 ≤ 50 行
+- 嵌套层级 ≤ 4 层
+- 导入顺序：标准库 → 第三方 → 本地模块
 
-- **Section comments**: Use before major sections:
-  ```html
-  <!-- ========== Resume Editor Section ========== -->
-  ```
-- **Conditional comments**: MUST NOT be used (IE-specific).
-- **Template comments**: Inline with `{# #}` syntax for template engines.
-- **Keep it minimal**: Prefer self-documenting markup over excessive HTML
-  comments.
+### 禁止事项
 
-#### Prohibited Practices
+- ❌ 注释掉的无用代码、调试代码（`print`、`console.log`）
+- ❌ 魔法数字/字符串
+- ❌ 忽略错误处理
+- ❌ 使用 `any` 类型（TypeScript）
 
-- Inline event handlers (`onclick="..."`, `onchange="..."`).
-- `<font>`, `<center>`, `<marquee>`, `<blink>`, `<strike>` — use CSS.
-- Table-based layouts (use CSS Grid / Flexbox).
-- Mixed double and single quotes for attributes.
-- Block elements inside inline elements (e.g., `<div>` inside `<span>`).
-- Missing `alt` attributes on `<img>` tags.
-- Duplicate `id` attributes (MUST be unique per document).
-- Deprecated attributes (`bgcolor`, `align`, `border` on non-table elements).
+### Python (FastAPI)
 
----
+- 格式化：`black` + `isort` + `ruff`
+- 类型注解：所有函数必须有类型注解
+- 异步优先：数据库、HTTP 调用使用 `async/await`
+- 测试：`pytest` + `pytest-asyncio`
 
-### CSS / SCSS (Google CSS Style Guide)
-
-#### Naming Conventions
-
-| Category              | Convention                          | Example                       |
-|-----------------------|-------------------------------------|-------------------------------|
-| Selector / class      | `kebab-case`                        | `.resume-card-header`         |
-| Custom properties     | `kebab-case` with `--` prefix       | `--color-primary`             |
-| Sass/SCSS variables   | `kebab-case` or `$kebab-case`       | `$font-size-base`             |
-| Mixins                | `kebab-case`                        | `@mixin respond-to`           |
-| BEM convention        | Recommended for component systems   | `.block__element--modifier`   |
-
-#### Code Structure
-
-- **Indentation**: 2 spaces.
-- **Line length**: maximum 80 characters.
-- **Declaration order**: Group by type — positioning → box model → typography →
-  visual → misc (POP order). Use a linter to enforce.
-- **Shorthand**: Use shorthand properties where possible
-  (`margin: 10px 20px;` over individual properties).
-- **Colors**: Use lowercase hex (`#f00` over `#F00` or `rgb()`), or CSS custom
-  properties for semantic colors.
-- **Zero values**: Omit unit (`margin: 0;` NOT `margin: 0px;`).
-- **Leading zeros**: REQUIRED for values < 1
-  (`opacity: 0.8;` NOT `opacity: .8;`).
-- **Selectors**: One selector per line in comma-separated groups.
-
-#### Comment Requirements
-
-- **Section comments**: Use dividers for major sections:
-  ```css
-  /* ========== Layout ========== */
-  ```
-- **Context comments**: Explain non-obvious hacks, browser workarounds, or
-  magic numbers.
-- **Preprocessor comments**: Use `//` in SCSS for private comments that don't
-  output to compiled CSS.
-
-#### Prohibited Practices
-
-- `!important` (unless overriding third-party styles with documented
-  justification).
-- ID selectors for styling (`#header`) — use classes.
-- `@import` (use SCSS `@use` instead).
-- Browser-specific hacks (`_property`, `\9` etc.); use autoprefixer.
-- `*` universal selector in production CSS.
-- Inline `style` attributes in HTML (prefer external stylesheets).
-- Overly specific selectors — keep specificity flat.
-- `@extend` in SCSS (prefer mixins).
-
----
-
-## Development Workflow
-
-### Branch Strategy
-
-- **Feature branches**: Naming pattern `[###]-feature-name` branched from `main`.
-- **Commit convention**: Conventional Commits:
-  - `feat: add resume upload endpoint`
-  - `fix: handle empty PDF gracefully`
-  - `docs: update API reference`
-  - `refactor: extract parser service`
-  - `test: add parser contract tests`
-- **No direct pushes to `main`**. All changes MUST go through PR.
-
-### Quality Gates
-
-Before raising a PR:
-1. Linter MUST pass (`ruff` for Python, `eslint` for TS/JS, `stylelint` for CSS).
-2. Formatter MUST pass (`ruff format` for Python, `prettier` for web).
-3. Type checker MUST pass (`mypy` / `pyright` for Python, `tsc --noEmit` for TS).
-4. Tests MUST pass (`pytest` for Python, `vitest`/`jest` for web).
-5. All tasks from `tasks.md` with status `completed` MUST be verified.
-
-### Environment Configuration
-
-- Secrets and credentials MUST NOT be hardcoded or committed.
-- Use environment variables (`.env` files with `.env.example` as template).
-- `.env` MUST be in `.gitignore`.
+**常用命令**：
+```bash
+pip install -r requirements.txt
+uvicorn app.main:app --reload
+pytest tests/ -v --cov=app
+black app/ tests/
+```
 
 ---
 
 ## Governance
 
-This constitution is the authoritative source for coding standards and
-development practices in this project. All PRs and code reviews MUST verify
-compliance with these standards. Any amendment requires documented reasoning,
-approval from at least one other team member, and an update to this file.
+本宪法是项目编码标准和技术约束的权威来源。所有 PR 和代码评审
+MUST 验证与这些标准的合规性。任何修订需要记录原因、获得至少
+一位团队成员的批准，并更新本文件。
 
-**Complexity must be justified.** Every non-trivial abstraction, dependency
-introduction, or pattern choice that deviates from these standards must be
-explicitly called out in the PR description with the rationale.
+**复杂度必须被证明合理。** 每个偏离这些标准的非平凡抽象、
+依赖引入或模式选择都必须在 PR 描述中明确说明理由。
 
-This document is versioned using semantic versioning:
-- **MAJOR**: Backward-incompatible removal or redefinition of a core principle.
-- **MINOR**: New principle or materially expanded guidance.
-- **PATCH**: Clarifications, wording fixes, typo corrections.
+本文档使用语义化版本管理：
+- **MAJOR**：向后不兼容的核心原则移除或重新定义。
+- **MINOR**：新增原则或实质性扩展指导。
+- **PATCH**：澄清、措辞修正、错别字更正。
 
-**Version**: 1.0.0 | **Ratified**: 2026-05-30 | **Last Amended**: 2026-05-30
+**Version**: 2.0.0 | **Ratified**: 2026-05-30 | **Last Amended**: 2026-05-30
