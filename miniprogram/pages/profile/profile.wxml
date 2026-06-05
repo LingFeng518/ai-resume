@@ -1,0 +1,30 @@
+<view class="page">
+  <!-- 个人信息卡片 -->
+  <view class="user-card">
+    <image wx:if="{{avatarUrl}}" class="user-avatar" src="{{avatarUrl}}" mode="aspectFill"></image>
+    <view wx:else class="user-avatar default">👤</view>
+    <view class="user-info">
+      <text class="user-name">{{nickname}}</text>
+      <text class="user-balance">积分余额：{{balance}}</text>
+    </view>
+  </view>
+
+  <!-- 功能菜单 -->
+  <view class="menu-group">
+    <view class="menu-item" bindtap="goHistory">
+      <text class="menu-icon">📋</text>
+      <text class="menu-label">历史简历</text>
+      <text class="menu-arrow">›</text>
+    </view>
+    <view class="menu-item" bindtap="goPoints">
+      <text class="menu-icon">⭐</text>
+      <text class="menu-label">积分充值</text>
+      <text class="menu-arrow">›</text>
+    </view>
+    <view class="menu-item" bindtap="goPoints">
+      <text class="menu-icon">💳</text>
+      <text class="menu-label">支付记录</text>
+      <text class="menu-arrow">›</text>
+    </view>
+  </view>
+</view>

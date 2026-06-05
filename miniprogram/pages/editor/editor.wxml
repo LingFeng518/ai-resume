@@ -1,0 +1,64 @@
+<view class="page">
+  <!-- 消息列表 -->
+  <scroll-view class="message-list" scroll-y scroll-into-view="{{scrollTarget}}" lower-threshold="100">
+    <block wx:for="{{messages}}" wx:key="id">
+      <!-- 用户消息 -->
+      <view class="msg-row msg-user" wx:if="{{item.role === 'user'}}">
+        <view class="msg-bubble user">{{item.content}}</view>
+      </view>
+
+      <!-- AI 消息 -->
+      <view class="msg-row msg-ai" wx:if="{{item.role === 'assistant'}}">
+        <view class="msg-bubble ai">
+          <text class="msg-text">{{item.content}}</text>
+
+          <!-- 差异对比 -->
+          <block wx:if="{{item.diff_data && item.diff_data.length > 0}}">
+            <view class="diff-section">
+              <view class="diff-title">📝 修改建议：</view>
+              <view class="diff-items">
+                <view class="diff-item" wx:for="{{item.diff_data}}" wx:key="field">
+                  <view class="diff-summary">{{item.summary || '修改'}}</view>
+                  <view class="diff-detail">
+                    <view class="diff-old">{{item.old_value}}</view>
+                    <view class="diff-arrow">→</view>
+                    <view class="diff-new">{{item.new_value}}</view>
+                  </view>
+                </view>
+              </view>
+            </view>
+
+            <!-- 确认/拒绝按钮 -->
+            <block wx:if="{{item.confirmed === null}}">
+              <view class="confirm-actions">
+                <button class="btn-confirm" bindtap="confirmChange" data-id="{{item.id}}" data-action="accept">✅ 确认</button>
+                <button class="btn-reject" bindtap="confirmChange" data-id="{{item.id}}" data-action="reject">❌ 拒绝</button>
+              </view>
+            </block>
+            <view class="confirm-status" wx:elif="{{item.confirmed === 1}}">✅ 已确认</view>
+            <view class="confirm-status rejected" wx:elif="{{item.confirmed === 0}}">❌ 已拒绝</view>
+          </block>
+        </view>
+      </view>
+    </block>
+
+    <!-- 加载中 -->
+    <view class="loading" wx:if="{{loading}}">
+      <view class="spinner"></view>
+      <text>AI 思考中...</text>
+    </view>
+
+    <view id="scroll-bottom"></view>
+  </scroll-view>
+
+  <!-- 底部输入区 -->
+  <view class="input-bar">
+    <input class="input-field" placeholder="输入修改要求..." bindinput="onInput" value="{{inputValue}}" confirm-type="send" bindconfirm="sendMessage" />
+    <button class="btn-send {{inputValue ? 'active' : ''}}" bindtap="sendMessage" disabled="{{!inputValue || loading}}">发送</button>
+  </view>
+
+  <!-- 底部预览按钮 -->
+  <view class="preview-bar" bindtap="goPreview" wx:if="{{resumeContent}}">
+    <text class="preview-text">📄 预览简历</text>
+  </view>
+</view>

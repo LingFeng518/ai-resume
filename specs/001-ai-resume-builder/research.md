@@ -148,7 +148,237 @@
 
 ---
 
-## 8. 小程序前端测试方案
+## 8. RAG 文档召回设计
+
+### 决策
+
+用户上传文档后**异步执行分块向量化**，对话时对上传文档进行语义检索，召回相关片段供 LLM 参考。
+
+### 架构
+
+```text
+上传文档 → 分块（chunk） → 生成 embedding → 存入 Chroma
+                                             ↓
+用户对话 → 用户消息 → 生成 embedding → Chroma 检索 → 召回 Top-K 片段 → LLM
+```
+
+### 向量数据库选型
+
+方案选择：**Chroma**（嵌入式，Python 原生）。
+
+| 方案 | 部署方式 | MVP 适用性 |
+|------|---------|-----------|
+| **Chroma（选定）** | 嵌入式，Python 进程中直接运行 | ✅ 最轻量，无需单独部署 |
+| Redis Stack + RediSearch | 需切换 Redis 镜像 | ⚠️ 增加 Redis 复杂度 |
+| Milvus | 独立分布式服务 | ❌ 太重 |
+| Qdrant | 独立服务或云 | ⚠️ 可后续迁移 |
+
+### 分块策略
+
+#### 文档处理链路
+
+```text
+上传文件
+  → 文件格式识别（pdf/docx/txt/jpg/png）
+  → 文本提取（PDF→PyMuPDF, DOCX→python-docx, 图片→OCR）
+  → 文本清洗（去多余空白、规范化换行）
+  → 语义分块（按文档结构）
+  → 块后处理（补齐上下文、过滤无效块）
+  → 生成 embedding → 存入 Chroma
+```
+
+#### 分块策略（按文档类型）
+
+简历类文档具有明确的章节结构，**语义分块**优于固定大小切分：
+
+| 文档类型 | 分块策略 | 说明 |
+|---------|---------|------|
+| 已有简历（PDF/DOCX） | 按章节标题分割（教育背景/工作经历/技能等） | 保留完整条目，不跨段 |
+| 工作经历文档（TXT） | 按段落 + 500 token 兜底 | 自然段落边界优先 |
+| 项目描述文档 | 按项目分割（每个项目独立成块） | 确保单个项目信息完整 |
+| OCR 扫描件 | 固定 300 token + 50 overlap | OCR 输出无结构，只能用固定大小 |
+
+#### 块大小与重叠
+
+| 参数 | 值 | 说明 |
+|------|-----|------|
+| chunk_size | 500 tokens（默认） | 足够容纳一段完整工作/项目经历 |
+| chunk_overlap | 50 tokens | 避免句子在切分边界被截断 |
+| min_chunk_size | 100 tokens | 小于此值的块合并到前一块 |
+| max_chunk_size | 800 tokens | 超过此值的块强制切分 |
+
+#### 块的 metadata 设计
+
+每个块保存结构化 metadata 用于检索过滤和结果展示：
+
+| metadata 字段 | 来源 | 用途 |
+|--------------|------|------|
+| `user_id` | 上传用户 | 权限过滤 |
+| `window_id` | 所属对话窗口 | 窗口隔离 |
+| `document_id` | 所属文档 | 按文档检索 |
+| `document_name` | 原始文件名 | 按名称检索 |
+| `chunk_index` | 分块序号 | 排序/合并 |
+| `section_type` | LLM 分类 | 过滤特定板块（如只搜工作经历） |
+| `section_label` | 章节标题原文 | 展示给用户看的上下文标签 |
+
+#### 块质量保证
+
+1. **短块合并**: 文档末尾不足 100 token 的块合并到前一块
+2. **无效块过滤**: 纯标点、纯空白、只有日期数字的块丢弃
+3. **section_type 分类**: 分块后调用 LLM 快速标记每个块的板块类型（work_experience / education / personal_info / skill / project / unknown）
+
+### Embedding 方案
+
+使用同一 LLM 提供商的 embedding API（与对话模型共享供应商），减少集成工作。
+
+### Chroma Collection 设计
+
+| Collection | 内容 | 每个 Document 的 metadata |
+|-----------|------|--------------------------|
+| `doc_chunks` | 所有用户的文档分块 | `user_id`, `document_id`, `document_name`, `window_id`, `chunk_index` |
+
+**权限过滤**: 检索时通过 metadata 过滤 `user_id` 和 `window_id`，确保只召回当前用户当前窗口的文档内容。
+
+### 异步流程
+
+```text
+用户上传文档
+  → 保存到对象存储
+  → Document.parse_status = 'parsing'
+  → AI 文档解析（提取简历字段）
+  → 触发异步 RAG 任务
+     → 从对象存储拉取文档原文
+     → 分块（RecursiveCharacterTextSplitter）
+     → 生成 embedding
+     → 存入 Chroma（DocumentChunk 记录同步写入 MySQL）
+     → Document.vectorize_status = 'done'
+```
+
+### MySQL 辅助表
+
+见 data-model.md §DocumentChunk——用于跟踪分块状态、提供 fallback 原文、方便人工校验。
+
+### 多路召回策略
+
+单路向量召回可能遗漏精确匹配（公司名、技能名、人名），采用**双路召回 + RRF 融合**：
+
+```text
+用户查询
+  ├── 向量检索（语义相似度） → Chroma
+  │                              └── Top 10
+  │                                  ↓
+  └── BM25 检索（关键词精确匹配） → MySQL DocumentChunk 全文检索
+                                     └── Top 10
+                                         ↓
+                              RRF 融合排序 → Top 5 → LLM
+```
+
+**向量检索**: embedding 语义匹配，处理同义词、句式变化。
+
+**BM25 检索**: 精确匹配公司名、技能关键词、职位名称（如"腾讯"、"React"、"后端开发"）。通过 MySQL DocumentChunk.chunk_text 做全文索引即可，无需额外依赖。
+
+**RRF 融合**: Reciprocal Rank Fusion，对两条召回结果按排名加权合并：
+
+```python
+# RRF 公式：score = 1 / (k + rank)
+# k=60 是常见默认值
+```
+
+**查询改写**: 用户消息发送前，先用 LLM 提取关键词短语（公司名、技能等），分别用于向量检索和 BM25 检索，提高命中率。
+
+### 对话中的检索逻辑
+
+```python
+# 用户发送消息时
+def chat(user_message, window_id):
+    # 1. 查询改写：提取关键词
+    keywords = extract_keywords(user_message)  # LLM 提取公司名、技能等
+    
+    # 2. 多路召回
+    query_embedding = embed(user_message)
+    
+    vector_results = chroma_collection.query(           # 向量检索
+        query_embeddings=[query_embedding],
+        n_results=10,
+        where={"window_id": window_id}
+    )
+    
+    bm25_results = bm25_search(keywords, window_id)      # BM25 检索
+    
+    # 3. RRF 融合
+    final_results = rrf_merge(vector_results, bm25_results, k=60)[:5]
+    
+    # 4. 组装上下文
+    context = {
+        "resume": current_resume_content,
+        "retrieved_docs": final_results,              # 多路召回融合结果
+        "conversation_summary": redis_summary,         # 历史总结
+        "recent_messages": today_messages              # 当天消息
+    }
+    
+    # 5. 调用 LLM
+    response = llm_chat(context, user_message)
+```
+
+### Fallback
+
+Chroma 数据丢失时，从 MySQL DocumentChunk 读取 chunk_text 原文，退化为**纯 BM25 召回**，保证服务不中断。
+
+---
+
+## 9. 对话历史总结与缓存方案
+
+### 决策
+
+引入 **Redis 7+** 存储历史对话总结内容。每天凌晨定时任务总结前一天的对话，当天内容保持原始粒度不总结。
+
+### 数据流
+
+```
+请求对话上下文时：
+  1. 从 Redis 读取历史总结（key: conv:{window_id}:summary）
+  2. 从 MySQL 查询当天原始消息
+  3. 合并：先历史总结 → 再当天消息
+
+定时任务（每日凌晨）：
+  1. 遍历所有活跃对话窗口
+  2. 提取前一天未总结的消息
+  3. 合并已有总结 → 调用 LLM 生成新总结
+  4. 写入 Redis（覆盖旧总结）
+```
+
+### Redis 数据结构
+
+| Key | Value | TTL |
+|-----|-------|-----|
+| `conv:{window_id}:summary` | `{"summary": "...", "last_summary_date": "2026-06-02", "last_msg_id": 456}` | 持久化 |
+| `conv:{window_id}:lock` | `"1"` | 30 秒（定时任务互斥锁） |
+
+### 理由
+
+- 当天对话不总结，用户可查看完整原始记录
+- 之前日期的对话压缩为总结，节省 LLM 上下文空间
+- Redis 存储而非 MySQL，避免把大文本混入关系型数据库
+- 定时任务只需要处理有新增消息的窗口，开销可控
+
+### 注意事项
+
+1. **Redis 持久化**: 总结是业务数据而非缓存，必须开启 AOF 持久化（appendfsync everysec）。Redis 丢失时：临时从 MySQL 读取最近 N 条消息作为上下文 → 异步触发 AI 重新生成总结 → 写回 Redis。用户无感知。
+2. **当天消息兜底**: 单日消息超过 30 轮时，不等到凌晨定时任务，立即触发即时总结，避免上下文溢出。
+3. **互斥锁**: Redis 分布式锁防止定时任务并发执行（key: `conv:{window_id}:lock`, TTL 30s）。
+4. **总结最多保留 30 天**的原始消息粒度，超时的消息数据可归档清理。
+
+### 备选方案
+
+| 方案 | 缺点 |
+|------|------|
+| 不用总结，所有历史消息全量加载 | 长期对话上下文窗口溢出 |
+| 总结存 MySQL 字段 | 大文本不适合关系型数据库，增加备份体积 |
+| MongoDB 存消息+总结 | 引入新数据库，运维成本高 |
+
+---
+
+## 10. 小程序前端测试方案
 
 | 测试层级 | 工具 | 用途 |
 |---------|------|------|

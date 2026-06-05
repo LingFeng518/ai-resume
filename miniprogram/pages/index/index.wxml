@@ -1,0 +1,66 @@
+<view class="page">
+  <!-- 未登录：授权页 -->
+  <block wx:if="{{!loggedIn}}">
+    <view class="login-container">
+      <view class="login-header">
+        <view class="login-icon">📄</view>
+        <text class="login-title">AI 简历助手</text>
+        <text class="login-desc">上传文档，AI 帮你生成专业简历</text>
+      </view>
+      <view class="login-features">
+        <view class="feature-item">🤖 AI 智能解析文档，自动生成简历</view>
+        <view class="feature-item">💬 对话修改简历，实时差异对比</view>
+        <view class="feature-item">🎯 模拟面试，AI 模拟面试官提问</view>
+      </view>
+      <button class="btn-login" open-type="getUserInfo" bindgetuserinfo="handleLogin" loading="{{loggingIn}}" disabled="{{loggingIn}}">
+        <text wx:if="{{!loggingIn}}">微信一键登录</text>
+        <text wx:else>登录中...</text>
+      </button>
+      <text class="login-tip">登录即表示同意《用户协议》</text>
+    </view>
+  </block>
+
+  <!-- 已登录：首页 -->
+  <block wx:else>
+    <!-- 空状态 -->
+    <block wx:if="{{state === 'empty'}}">
+      <view class="empty-state">
+        <view class="empty-icon">📄</view>
+        <text class="empty-title">还没有简历</text>
+        <text class="empty-desc">上传文档，AI 帮你生成简历</text>
+        <button class="btn-primary" bindtap="goUpload">开始创建</button>
+      </view>
+    </block>
+
+    <!-- 窗口列表 -->
+    <block wx:if="{{state === 'list'}}">
+      <view class="list-header">
+        <text class="list-title">我的简历</text>
+      </view>
+      <view class="window-list">
+        <view class="window-card" wx:for="{{windows}}" wx:key="id" bindtap="openWindow" data-id="{{item.id}}" data-mode="{{item.mode}}">
+          <view class="card-body">
+            <view class="card-title">{{item.title || '未命名简历'}}</view>
+            <view class="card-meta">
+              <text class="card-mode {{item.mode}}">{{item.mode === 'edit' ? '编辑' : '面试'}}</text>
+              <text class="card-date">{{item.updated_at}}</text>
+            </view>
+          </view>
+          <view class="card-status {{item.status}}"></view>
+        </view>
+      </view>
+    </block>
+
+    <!-- 底部导航 -->
+    <view class="bottom-nav">
+      <view class="nav-item active">
+        <text class="nav-icon">🏠</text>
+        <text class="nav-label">首页</text>
+      </view>
+      <view class="nav-item" bindtap="goProfile">
+        <text class="nav-icon">👤</text>
+        <text class="nav-label">我的</text>
+      </view>
+    </view>
+  </block>
+</view>

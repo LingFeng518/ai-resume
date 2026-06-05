@@ -9,9 +9,9 @@
 
 ## Technical Context
 
-**Language/Version**: Python 3.11+（后端）, WeChat Mini-Program 原生框架（前端，需确认）  
-**Primary Dependencies**: FastAPI, SQLAlchemy 2.0+, WeChat SDK (登录/支付), LLM API, MySQL 8.0+  
-**Storage**: MySQL 8.0+（核心数据）, 云存储/对象存储（用户文档文件）  
+**Language/Version**: Python 3.11+（后端）, WeChat Mini-Program 原生框架（WXML/WXSS/JS/TS）  
+**Primary Dependencies**: FastAPI, SQLAlchemy 2.0+, WeChat SDK (登录/支付), LLM API, Embedding API, MySQL 8.0+, Redis 7+, Chroma  
+**Storage**: MySQL 8.0+（核心数据）, Chroma（文档向量）, Redis（对话总结）, 云存储/对象存储（文档文件）  
 **Testing**: pytest + pytest-asyncio（后端）；Jest + miniprogram-simulate + Minium（前端）  
 **Target Platform**: WeChat Mini-Program（iOS/Android 微信内）  
 **Project Type**: Web service（后端 API）+ Mini-Program（前端）  
@@ -31,7 +31,7 @@
 | Frontend framework | React 18 + TypeScript | ❌ **VIOLATION** |
 | Containerization | Docker + Docker Compose / K8s | ✅ Pass |
 | API documentation | OpenAPI (Swagger) | ✅ Pass |
-| Testing | pytest + pytest-asyncio | ⚠️ 前端测试方案待定 |
+| Testing | pytest + pytest-asyncio（后端）；Jest + miniprogram-simulate + Minium（前端） | ✅ Pass |
 
 **⚠️ 前端框架说明**: 宪法要求 React 18 + TypeScript，但本项目目标平台是微信小程序，只能用微信原生开发框架（WXML/WXSS/JS/TS）。此为平台约束并非设计选择，需在 Complexity Tracking 中记录偏离理由。
 
@@ -45,6 +45,9 @@ specs/001-ai-resume-builder/
 ├── research.md          # Phase 0 output (/speckit-plan command)
 ├── data-model.md        # Phase 1 output (/speckit-plan command)
 ├── quickstart.md        # Phase 1 output (/speckit-plan command)
+├── prompts.md           # Prompt 设计（所有 AI prompt 模板）
+├── logging.md           # 日志设计（结构化日志、AI 追踪、积分审计）
+├── ui-design.md         # UI 设计（页面布局、组件、状态、导航）
 ├── contracts/           # Phase 1 output (/speckit-plan command)
 └── tasks.md             # Phase 2 output (/speckit-tasks command - NOT created by /speckit-plan)
 ```
@@ -64,6 +67,7 @@ backend/
 │   ├── core/             # 配置、依赖注入
 │   │   ├── config.py
 │   │   └── database.py
+│   ├── prompts/           # Prompt 模板文件（每个 .md 一个 prompt）
 │   ├── models/           # SQLAlchemy 数据模型
 │   │   ├── user.py
 │   │   ├── document.py
@@ -119,3 +123,4 @@ miniprogram/            # 微信小程序前端
 |-----------|------------|-------------------------------------|
 | 前端使用微信原生框架（非 React） | 微信小程序仅支持 WXML/WXSS/JS/TS | React 无法在微信小程序环境中运行 |
 | 引入 LLM API 外部依赖 | AI 文档解析和对话编辑为核心功能 | 无法用传统规则引擎替代 AI 解析 |
+| 引入 Chroma 向量数据库 | RAG 文档召回需要向量检索 | MySQL 不支持向量检索，关键词搜索精度不足 |

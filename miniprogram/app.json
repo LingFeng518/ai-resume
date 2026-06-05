@@ -1,0 +1,20 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/upload/upload",
+    "pages/editor/editor",
+    "pages/preview/preview",
+    "pages/history/history",
+    "pages/interview/interview",
+    "pages/interview-detail/interview-detail",
+    "pages/points/points",
+    "pages/profile/profile"
+  ],
+  "window": {
+    "navigationBarBackgroundColor": "#ffffff",
+    "navigationBarTitleText": "AI 简历",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#f5f5f5"
+  },
+  "usingComponents": {}
+}
